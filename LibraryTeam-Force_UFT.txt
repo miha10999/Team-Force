@@ -1,0 +1,2105 @@
+'Function Excel_IsSAPLOGONOpened()
+'Excel_GetExcelobj()
+'Dim SAPLOGON_IsSAPOpened
+'	SAPLOGON_IsSAPOpened = CheckProcessIsPresent("saplogon.exe")
+'End function
+
+'Set keyBoard = CreateObject ("Mercury.DeviceReplay")
+'keyBoard.PressKey 28
+
+'Set mySend = CreateObject("WScript.shell")
+'mySend.SendKeys("{ENTER}")
+
+Function Base
+
+Dim qtApp
+Set qtApp = CreateObject("QuickTest.Application")
+qtApp.Options.Run.RunMode = "Normal" ' установим настройки из Tools-Options
+If Dialog("regexpwndtitle:=SAP Logon.*").Exist(1) Then
+SAPGuiUtil.CloseConnections
+End If 
+
+If Dialog("regexpwndtitle:=SAP Logon.*").Exist(1)  Then
+	Dim killSaplogon, ses
+ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Set killSaplogon = CreateObject("WScript.Shell")
+killSaplogon.Run"taskkill /f /t /im saplogon.exe /FI ""SESSION eq "&ses&""" ",,true
+SystemUtil.Run "C:\Program Files (x86)\SAP\FrontEnd\SAPgui\saplogon.exe","","C:\Program Files (x86)\SAP\FrontEnd\SAPgui","" 'Запуск приложения SapLogon
+End If
+
+End Function
+
+Function killIE
+If Browser("opentitle:=Logon| ").Exist(1) Then
+Dim kille,ses
+Ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Set kille = CreateObject("WScript.Shell")
+kille.Run"taskkill /f /t /im iexplore.exe /FI ""SESSION eq "&ses&""" ",,true	
+End If
+End Function
+
+Function killExcel
+If Window("nativeclass:=XLMAIN").Exist(1) Then  'если хотябы один Excel открыт,закроем его
+Window("nativeclass:=XLMAIN").Close
+wait(2)
+End If
+	Dim kill, ses
+ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Set kill = CreateObject("WScript.Shell")
+kill.Run"taskkill /f /t /im Excel.exe /FI ""SESSION eq "&ses&""" ",,true
+End Function
+
+Function AuthorizationSapLogon
+DataTable.ImportSheet "D:\autotest\ФПИ_Параметры.xlsx","Authorization","Global"'"\\10.53.80.29\\DataTable_tests","test","Global"
+Dim sys, sysid, user, pass, lang, transaction,objSapLogon
+sys = DataTable.Value("SYS", "Global") '"SDI ИФТ"
+sysid = DataTable.Value("SYSID", "Global") ' "100"
+user = DataTable.Value("USER", "Global") '"antonova-av"
+pass = DataTable.Value("PASS", "Global") '"2wsx@WSX"
+lang = DataTable.Value("LANG", "Global") '"RU"
+SAPGuiUtil.AutoLogon sys, sysid, user, pass, lang 'запуск Sap Logon,авторизация в систему
+
+End Function
+
+'Function waitFunction(descriptions)
+'	Dim i
+'	i = 0
+'	do
+'	wait(1)
+'	i = i + 1
+'Loop While  ((not SAPGuiSession("Session").SAPGuiWindow("Type:=GuiMainWindow","name:=wnd[0]").descriptions.Exist(1)) and (i < 20))
+'End Function
+
+Function ExitSapLogon
+dim objSapLogon, i
+Set objSapLogon = SAPGuiSession("Session").SAPGuiWindow("Type:=GuiMainWindow","name:=wnd[0]")
+i=0
+If objSapLogon.Exist(1) Then
+'do
+		objSapLogon.Close
+'		i = i + 1
+'Loop While (( SAPGuiSession("Session").SAPGuiWindow("Type:=GuiModalWindow","text:=Выход из системы").Exist(1)) and (i < 3))',"name:=wnd[1]"
+If SAPGuiSession("Session").SAPGuiWindow("Type:=GuiModalWindow","text:=Выход из системы").SAPGuiButton("tooltip:=Да").Exist(1) Then
+	SAPGuiSession("Session").SAPGuiWindow("Type:=GuiModalWindow","text:=Выход из системы").SAPGuiButton("tooltip:=Да").Click
+End If
+End If
+
+
+If Dialog("regexpwndtitle:=SAP Logon 750").Exist(1) Then
+i=0	
+'Do
+		Dialog("regexpwndtitle:=SAP Logon 750").Close
+	'	i = i + 1
+	'	Loop While Dialog("regexpwndtitle:=SAP Logon 750").Exist(1) and (i < 3)
+
+		'SystemUtil.CloseProcessByName("saplogon.exe") 
+		'xFlag = Excel_IsSAPLOGONOpened 'узнаем статус процесса saplogon
+		'	Loop Until xFlag = false  'будет закрывать пока процесс не перестанет существовать
+End If
+
+End Function
+
+Function startBrowser(URL)
+	Dim Ses, killie, browser
+	Datatable.ImportSheet "D:\autotest/ФПИ_Параметры.xlsx","Browser","Global" 'имя эксель
+	browser = DataTable.Value("Browser", "Global")
+	Ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+	Set killie = CreateObject("WScript.Shell")
+	killie.Run"taskkill /f /t /im iexplore.exe /FI ""SESSION eq "&ses&""" ",,true
+	wait(2)
+	If(browser = "iexplore.exe") Then
+	SystemUtil.Run browser,URL,"","",3
+	Else
+	SystemUtil.Run browser,URL
+	End If
+	wait(5)
+	Set killie = nothing
+End Function
+
+Function endBrowser
+	Dim Ses, killie
+	Ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+	Set killie = CreateObject("WScript.Shell")
+	killie.Run"taskkill /f /t /im iexplore.exe /FI ""SESSION eq "&ses&""" ",,true
+	Set killie = Nothing
+End Function
+
+Function AuthorizationWEB
+Dim user, pass
+'Достаём значение логина и пароля с Excel
+Datatable.ImportSheet "D:\autotest\ФПИ_Параметры2.xlsx","Authorization","Global" 'имя эксель
+user = DataTable.Value("USER", "Global") '"antonova-av"
+pass = DataTable.Value("PASS", "Global") '"2wsx@WSX"
+
+If Len(user)<0 or Len(pass)<0 Then
+	Reporter.ReportEvent micFail,"Загрузка Логина\Пароля из Datatable","Пустое значение в ячейке Логина или Пароля"
+Else
+	Reporter.ReportEvent micPass, "Загрузка Логина\Пароля из Datatable","Логин и Пароль успешно загружены"
+End If
+'--------------------------------------------------------------------------------------------------------------------------------------------
+
+'Заполняем форму входа 
+With Browser("name:=Logon").Page("title:=Logon")
+	If .WebElement("html id:=LOGIN_FORM").Exist(300) Then
+		.WebEdit("name:=sap-user").Set user	
+		.SAPUIPassword("type:=password").SetSecure pass	
+		.WebList("name:=select").Select 3
+		.SAPUIButton("innertext:=Log OnLog On").Click
+	End If
+End With
+End Function
+
+
+
+
+
+
+
+'--------------------------------------------------------------------------------------------------------------------------------------------
+												'С Т А Р О Е
+'--------------------------------------------------------------------------------------------------------------------------------------------
+
+Function terrBank
+
+'Добавление фильтра ТБ
+set NotEnter = CreateObject("WScript.shell")
+Do
+Window("Excel").Activate
+Window("Excel").SwfObject("CnTaskpaneControl2007Sh").SwfObject("mMasterTabControl").Click
+'Window("Excel").ActiveX("EaTaskpaneControl").SwfObject("Источник данных").Click
+Window("Excel").ActiveX("EaTaskpaneControl").SwfObject("Источник данных").Select "2 Ролл (РСБУ)\Территориальный банк"
+Window("Excel").ActiveX("EaTaskpaneControl").SwfObject("Источник данных").Expand "2 Ролл (РСБУ)\Территориальный банк"
+'UIAWindow("01 ролл (МСФО).xlsx -").UIATab("mMasterTabControl").UIATree("pTree_3").UIAObject("Классификация ОС и Запасов(МСФ").Click
+Window("Excel").ActiveX("EaTaskpaneControl").SwfObject("Источник данных").type micShiftDwn +  micF10  + micShiftUp	
+
+Loop while (Window("Excel").ActiveX("EaTaskpaneControl").SwfTreeView("pTree").WinMenu("ContextMenu").Exist(2))
+
+ NotEnter.SendKeys("{DOWN}")
+ wait(1)
+ NotEnter.SendKeys("{DOWN}")
+ wait(1)
+ NotEnter.SendKeys("{DOWN}")
+ wait(1)
+ NotEnter.SendKeys("{ENTER}")
+ wait(1)
+  	'Window("Excel").ActiveX("EaTaskpaneControl").SwfTreeView("pTree").WinMenu("ContextMenu").Select "Добавить к фильтру (по элементам)"'"Добавить к строкам"
+
+
+'Window("Excel").WinMenu("ContextMenu").Select "Добавить к фильтру (по элементам)"
+'ожидаем появления окна фильтра для Терр.банка
+Do
+	wait(1)
+Loop While not (SwfWindow("Территориальный банк:").Exist(1))
+
+If not (SwfWindow("Территориальный банк:").Exist(1)) Then
+	Reporter.ReportEvent micFail, "Отсутствует окно фильтр"
+End If
+
+'Ключ
+
+
+wait(1)
+'SwfWindow("Территориальный банк:").Activate
+str2 = SwfWindow("Территориальный банк:").SwfObject("mSearchComboBox").GetROProperty("Value")
+'str = "Ключ"
+Select Case str
+Case "Ключ"
+    wait(1)
+ Case  "Текст"
+    SwfWindow("Территориальный банк:").SwfObject("mSearchComboBox").Click
+    wait(2)
+    NotEnter.SendKeys("{DOWN}")
+    wait(1)
+  Case "План счетов (Ключ)" 
+     SwfWindow("Территориальный банк:").SwfObject("mSearchComboBox").Click
+    wait(2)
+    NotEnter.SendKeys("{UP}")
+    wait(1)
+End Select
+
+'Выбрать все
+Do
+	UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать все").Click
+	NotEnter.SendKeys("{ }")
+Loop Until (UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать все").GetROProperty("helptext")="Unchecked")
+wait(1)
+
+'Window("Excel").ActiveX("EaTaskpaneControl").SwfTreeView("pTree").Select "1 Ролл (МСФО)\Территориальный банк"
+'Window("Excel").ActiveX("EaTaskpaneControl").SwfTreeView("pTree").WinMenu("ContextMenu").Select "Добавить к строкам"
+'Window("Excel").ActiveX("EaTaskpaneControl").SwfTreeView("pTree").WinMenu("ContextMenu").Select "Добавить к фильтру (по элементам)"
+'Поиск
+' be = "9900"
+SwfWindow("Территориальный банк:").SwfEdit("mSearchTextBox").Object.SetDefaultText be ' нажать поиск
+NotEnter.SendKeys("{ENTER}")
+SwfWindow("Территориальный банк:").SwfButton("mSearchButton").Click
+
+Do
+wait(1)
+Loop Until (UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать соответствия").GetROProperty("visible")= True)
+
+'Проверка результат поиска
+If (UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("9900").GetROProperty("name")="9900"  ) Then
+else Reporter.ReportEvent micFail, "Не найден объект"+ mclass
+End If
+'Нажать выбрать соответствия
+If (UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать соответствия").Exist(1)) Then
+
+Do
+	UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать соответствия").Click	
+	NotEnter.SendKeys("{ }")
+Loop Until (UIAWindow("02 ролл (РСБУ).xlsx -").UIAWindow("Территориальный банк:").UIATree("mTreeView").UIAObject("Выбрать соответствия").GetROProperty("helptext")="Checked")
+wait(1)
+End If
+
+Do
+wait(1)
+Loop Until (SwfWindow("Территориальный банк:").SwfButton("OK").GetROProperty("enabled") = true )
+
+'нажатие "ОК"
+If (SwfWindow("Территориальный банк:").SwfButton("OK").GetROProperty("enabled") = true  ) Then
+SwfWindow("Территориальный банк:").SwfButton("OK").Click
+else Reporter.ReportEvent micFail, "'Выбрать соответствия' не выбраны"
+End If
+	
+	
+	
+	
+End Function
+
+
+Function findStrInExcel (str)
+	Dim s2find,count,strStart,strFinish,S,adress,countDol,char,i2
+'Set sheet3 = CreateObject("Excel.Application")  
+s2find = str 
+strStart = Excel_SearchStringInDefaultSheet(Excel_GetExcelObj(), s2find)
+strFinish = Trim(strStart) ' удаление пробелов в начале и конце
+'count = len(strFinish)'кол-во символов в строке
+ReDim s(Len(strFinish)-1)
+countDol=0
+	i2 = 0
+For i = 1 To Len(strFinish) Step 1
+	char = mid(strFinish,i,1)
+	Select Case char
+		Case "$"
+		countDol = countDol+1
+		Case else
+			S(i2) = char 
+		i2 = i2+1
+	End Select
+Next
+'Ubound(S) 'размер массива 
+adress = ""
+For i = 0 To Ubound(S) Step 1
+ char = S(i)
+	If char = "" Then
+		Else 
+		adress =adress & char
+	End If
+Next
+
+findStrInExcel = adress
+	
+	
+	
+End Function
+
+Function Avtor_sap_AXI
+'Авторизация
+DataTable.ImportSheet "[ALM\Resources] Resources\Sapiens\DataTables\UVHD_BW_FR Отчетность МСФО\UVHD_BW_FR_01", "29610", "Global"
+Dim sys, user, pass, lang, sysid
+sys = DataTable.Value("SYS", "Global")
+sysid = DataTable.Value("SYSID", "Global")
+user = DataTable.Value("USER", "Global")
+pass = DataTable.Value("PASS", "Global")
+lang = DataTable.Value("LANG", "Global")
+SAPGuiUtil.AutoLogon sys, sysid, user, pass, lang
+wait(2)
+
+End Function
+
+
+Function Check_window
+'проход в нужное место
+SAPGuiSession("Session").SAPGuiWindow("SAP Easy Access  -  Меню").Maximize
+SAPGuiSession("Session").SAPGuiWindow("SAP Easy Access  -  Меню").SAPGuiOKCode("OKCode").Set "ZMSFO_HIER_EDIT"
+SAPGuiSession("Session").SAPGuiWindow("SAP Easy Access  -  Меню").SendKey ENTER
+SAPGuiSession("Session").SAPGuiWindow("Редактирование иерархии").SAPGuiRadioButton("РСБУ Ролл (02)").Set
+SAPGuiSession("Session").SAPGuiWindow("Редактирование иерархии").SAPGuiRadioButton("РСБУ Ролл (02)").SetFocus
+SAPGuiSession("Session").SAPGuiWindow("Редактирование иерархии").SAPGuiButton("Выполнить   (F8)").Click
+
+End Function
+
+'killIE - убивает все процессы IE только в своей активной сессии
+Function killIE
+Dim ses
+	ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Call CreateObject("WScript.Shell").Run ("taskkill /f /t /im iexplore.exe /FI ""SESSION eq "&ses&""" ",,true)
+
+End Function
+'killSaplogon - убивает все процессы saplogon
+Function killSaplogon
+Dim ses
+	ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Call CreateObject("WScript.Shell").Run ("taskkill /f /t /im saplogon.exe /FI ""SESSION eq "&ses&""" ",,true)
+Call CreateObject("WScript.Shell").Run ("taskkill /f /t /im SCNotification.exe /FI ""SESSION eq "&ses&""" ",,true)
+End Function
+'killExcel - убивает все процессы Excel только в своей активной сессии
+Function killExcel
+Dim ses
+ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+Call CreateObject("WScript.Shell").Run ("taskkill /f /t /im Excel.exe /FI ""SESSION eq "&ses&""" ",,true)
+Call CreateObject("WScript.Shell").Run ("taskkill /f /t /im BiOfficeLauncher.exe /FI ""SESSION eq "&ses&""" ",,true)
+End Function
+
+'openIE - открыть IE в режиме FullScreen
+Function openIE (link)
+	Dim strURL5, oIE
+'strURL5 =  "https://bpc-test.ca.sbrf.ru:50501/irj/portal" 'СУДИР
+'strURL5 = "https://strvatapp2049.vm.mos.cloud.sbrf.ru:8402/sap/bc/ui5_ui5/sap/bpcwebclient/index.html"
+wait(1)
+Set oIE = CreateObject("InternetExplorer.Application")
+'While not(Browser("Вход в систему").Page("АС Бизнес-планирование_7").Exist(2))
+oIE.Navigate link
+'oIE.Visible = True 
+oIE.Visible = True
+oIE.FullScreen = True 
+'Wend
+wait(3)
+End Function
+
+
+Function WebLogin (login,pass,path)
+
+    'Закрываем браузер
+	Ses = GetObject("winmgmts:root\cimv2").Get("Win32_Process.Handle='" & CreateObject("WScript.Shell").Exec("mshta.exe").ProcessID & "'").SessionId
+	Dim killie
+	Set killie = CreateObject("WScript.Shell")
+	killie.Run"taskkill /f /t /im iexplore.exe /FI ""SESSION eq "&ses&""" ",,true
+	wait(7)
+
+SystemUtil.Run "iexplore.exe",path, "","",3
+
+		With Browser("Вход").Page("Вход")
+			.WebEdit("username").Set login
+			.WebEdit("password").Set pass
+			.WebButton("submitInter").Click	
+		End  With
+		
+	
+	
+		If Browser("Вход").Page("Вход").WebElement("class:= menutext", "innertext:=РОР: Бизнес владелец").Exist(10) Then
+				Reporter.ReportEvent micPass, "Открытие портала", "Портал успешно открыт"
+		Else 	
+				Reporter.ReportEvent micFail, "Открытие портала", "Портал не удалось открыть"
+			End If
+			
+	
+End Function
+
+
+'' 
+' Работа с Excel
+' Основной режим - Excel открывается внешеним приложением
+'
+' ------- Примеры применения
+' Узнать, что Excel запущен
+'-	If Excel_IsExcelOpened Then 
+'-		print "Excel opened"
+'-	else
+'-		print "Excel not opened"
+'-	End If
+
+' указываем объект Excel  
+'-	print "листов в открытом Excel - " & Excel_SheetsCount( Excel_GetExcelObj() )
+
+' выводим название листа по номеру
+'-	nSheetNum = 1
+'-	print "название листа " & cstr(nSheetNum) & " в открытом Excel - " & Excel_ActiveSheetLabel( Excel_GetExcelObj(), nSheetNum )
+
+' ищем строку на активном листе
+'-	s2find = "27"
+'-	print "адрес ячейки, в которой содержится (под?)строка "& s2find & " - " & Excel_SearchStringInDefaultSheet( Excel_GetExcelObj(), s2find )
+
+' активируем лист по названию
+'-	sSheetLabel = "Вкладка1"
+'-	bRez=Excel_ActivateSheetByLabel( Excel_GetExcelObj(), sSheetLabel )
+
+'закрываем Excel
+'-	bRez=Excel_Quit()
+
+'---------------------------------------------------------------
+'' Возвращает объект - открытый Excel 
+'
+'@date 2013-09-18
+'@author avnadenenko, Cheremushkin
+'@return объект типа Excel.Application
+'/
+'----------------------------------------------------------------------
+Function Excel_GetExcelObj()
+	Dim iErrNum, sErrDesc, i, oActiveForm
+'	Set oActiveForm = ibso_getCftObjectOnTop()
+'	oActiveForm.Activate
+	On Error Resume Next
+		For i = 1 To 1000 Step 1
+			If Excel_IsExcelOpened() Then
+				Err.Clear
+				Execute "Set Excel_GetExcelObj = GetObject(, ""Excel.Application"")"
+				iErrNum = Err.Number
+				sErrDesc = Err.Description
+				Wait 0.1
+				If iErrNum = 0 Then
+					Exit For
+				End If
+			Else
+				Set Excel_GetExcelObj = Nothing
+			End if	
+		Next		
+	On Error GoTo 0
+	If (iErrNum <> 0) and (iErrNum <> 429) Then
+		Environment.Value("awn_GlobalObjects")("reporter").info "Excel_GetExcelObj", iErrNum & " - " & sErrDesc
+	End If
+End Function
+
+'---------------------------------------------------------------
+'' Определяет есть ли открытый Excel 
+'
+'@date 2013-09-18
+'@author avnadenenko
+'@return true/false
+'/
+Function Excel_IsExcelOpened()
+	Excel_IsExcelOpened = CheckProcessIsPresent("EXCEL.exe")
+End function
+
+'---------------------------------------------------------------
+'' Возвращает число sheets в открытом Excel 
+'
+'@date 2013-09-18
+'@author avnadenenko
+'@param objExcelObj - объект Excel или nothing. Если nothing, определяется открытый Excel
+'@return количество листов
+'/
+Function Excel_SheetsCount( objExcelObj )
+	Dim oExcel
+	Excel_SheetsCount = objExcelObj.Worksheets.count
+End Function
+
+'---------------------------------------------------------------
+'' Возвращает название sheet с заданным номером в открытом Excel 
+'
+'@date 2013-09-18
+'@author avnadenenko
+'@param objExcelObj - объект Excel или nothing. Если nothing, определяется открытый Excel
+'@param nSheetNumber  - 1 based номер листа
+'@return строка - нахзвание листа
+'/
+Function Excel_ActiveSheetLabel( objExcelObj, nSheetNumber )
+	Excel_ActiveSheetLabel = objExcelObj.Worksheets(nSheetNumber).name 
+End function
+
+'---------------------------------------------------------------
+'' Поиск строки на активном sheet в открытом Excel 
+'
+'поиск выполняется не перебором всехз ячеек, а Excel функцией find
+'@date 2013-09-18
+'@author avnadenenko
+'@param objExcelObj - объект Excel или nothing. Если nothing, определяется открытый Excel
+'@param sSearchedStr - строка, которую ищем
+'@return адрес ячейки, сожержащей искомую (под?)строку в форме "$F$8" или "" если строка не найдена
+'/
+Function Excel_SearchStringInDefaultSheet( objExcelObj, sSearchedStr)
+	Dim  oSheet,  cell
+		
+	Set oSheet = objExcelObj.ActiveSheet
+	set cell = oSheet.UsedRange.Find( sSearchedStr )
+	Set oSheet = Nothing
+	
+	If cell  is nothing  Then
+		Excel_SearchStringInDefaultSheet = ""
+	else
+		Excel_SearchStringInDefaultSheet = cell.address
+		Set cell = Nothing
+	End If
+End Function
+
+'---------------------------------------------------------------
+'' Активирует лист открытого Excel по имени . 
+'
+'@date 2013-09-18
+'@author avnadenenko
+'@param objExcelObj - объект Excel или nothing. Если nothing, определяется открытый Excel
+'@param sSheetLabel - строка, которая должна сожержаться в метке листа
+'@return true если лист с заданным именем есть и активироыван, false если листа с заданным именем нет
+'/
+Function Excel_ActivateSheetByLabel(objExcelObj, sSheetLabel)
+	Dim oSheets
+	Set oSheets = objExcelObj.Worksheets
+	
+	Dim i, oSheet
+	For i = 1 to oSheets.count
+		Set oSheet = oSheets(i)	
+		If InStr(oSheet.name, sSheetLabel) Then
+			oSheet.Activate
+			'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_ActivateSheetByLabel", "лист " & sSheetLabel & " активирован"
+			Excel_ActivateSheetByLabel = True
+			Set oSheets = Nothing
+			Set oSheet = Nothing
+			Exit Function
+		End If	
+		Set oSheet = Nothing
+	Next
+	Set oSheets = Nothing
+	'Environment.Value("awn_GlobalObjects")("reporter").Fail "Excel_ActivateSheetByLabel", "лист " & sSheetLabel & " не найден"
+	Excel_ActivateSheetByLabel = False
+End function
+'---------------------------------------------------------------
+'' Возвращает активный объект открытого Excel. Если вход is nothing определяет активный , если активного нет - возвразает nothing
+'
+'поиск выполняется не перебором всехз ячеек, а Excel функцией find
+'@date 2013-09-18
+'@author avnadenenko
+'@param objExcelObj - объект Excel или nothing. Если nothing, определяется открытый Excel
+'@return объект типа Excel.Application или norhing если Excel не открыт
+'/
+function Excel_SelectExcelObj( oExcelObject )
+	If oExcelObj is nothing Then
+		set Excel_SelectExcelObj = Excel_GetExcelObj()
+	else
+		set Excel_SelectExcelObj =  oExcelObj 	
+	End If
+	
+End function
+
+'---------------------------------------------------------------
+'' Закрывает открытый Excel
+'
+'@date 2013-09-18
+'@author avnadenenko
+'@return true если Excel был открыти его уджалось закрыть,  false если Excel не был открыт
+'/
+function Excel_Quit( )
+	Dim oExcel
+	set oExcel = Excel_GetExcelObj
+	If oExcel is nothing  Then
+		Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_Quit","нет открытого приложения Excel - закрывать нечего"
+		'print "Excel_Quit: нет открытого приложения Excel - закрывать нечего"
+		Excel_Quit= true
+	End If
+	Dim xFlag
+	Do
+		SystemUtil.CloseProcessByName("EXCEL.exe") 
+		xFlag = Excel_IsExcelOpened
+		wait 1
+	Loop Until xFlag = false
+	'print "Excel_Quit: открытое приложение Excel закрыто"
+	Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_Quit","открытое приложение Excel закрыто"
+	Excel_Quit = true
+	Set oExcel = Nothing
+End function
+
+''Функция является оберткой для Excel_LoadFromExcel
+'
+'@date 2017-02-02
+'@autor CheremushkinVg
+'@param sVarName - название переменной куда нужно сохранить значение
+'@param sAdressCell - адресс ячейки из которой будет браться значенеи в формате столбец(в виде буквы)строка(в виде цифры), например D5
+'@return true, если адрес ячейки указан правильно и значение сохранено в переменной, false - если ячейка указана неправильно или значение не сохранено в переменную
+Function Excel_GetCellValueFromExcel(oDictGlobals, oStepNode, sVarName, sAdressCell)
+	Dim oExcel
+	Set oExcel = Excel_GetExcelObj()
+	If oExcel Is Nothing Then
+		odictGlobals.item("reporter").Fail "Excel_GetCellValueFromExcel", "нет открытого Excel файла. "
+		Excel_getCellValueFromExcel = false
+		Exit Function
+	End If
+	Excel_LoadFromExcel oExcel, sVarName, sAdressCell
+	Excel_GetCellValueFromExcel = true
+End Function
+'----------------------------------------------------------------------
+''Функция ищет значение в указанной ячейке на текущей странице в Excel
+'
+'@date 2014-07-10
+'@autor Барыльников
+'@param objExcelObj - объект Excel
+'@param sVarName - название переменной куда нужно сохранить значение
+'@param sAdressCell - адресс ячейки из которой будет браться значенеи в формате столбец(в виде буквы)строка(в виде цифры), например D5
+'@return true, если адрес ячейки указан правильно и значение сохранено в переменной, false - если ячейка указана неправильно или значение не сохранено в переменную
+Function Excel_LoadFromExcel(objExcelObj, sVarName, sAdressCell)
+	Dim objRegExp, sVal
+	Set objRegExp = CreateObject("VBScript.RegExp")
+	objRegExp.Pattern = "^[A-Z]+[1-9]\d*$"
+	If not objRegExp.Test(sAdressCell) Then
+		sAdressCell = split(sAdressCell, "|")
+		Dim cellValue
+		cellValue = Excel_getCellValue(sAdressCell(0),sAdressCell(1))
+		On error resume next
+			cellValue = Cstr(cellValue)
+			iErrNum = Err.Number			
+		On Error GoTo 0
+		If iErrNum <> 0 Then
+			cellValue = ""
+		End If
+		If cellValue = null Then
+			'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_LoadFromExcel", sAdressCell & " не является адресом ячейки в Excel"
+			Excel_LoadFromExcel = false
+			Set objRegExp = Nothing
+			Exit function
+		End If
+		
+		sVal = cellValue
+	Else
+		'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_LoadFromExcel", "Не удалось найти ячейку с адресом " & sAdressCell
+		sVal = objExcelObj.Range(sAdressCell).Value
+	End if
+	Set objRegExp = Nothing
+	
+	'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_LoadFromExcel"," найдено значение " & sVal
+	
+	Dim bRez1
+	sVarName = sVal ' добавил 31.01.2019
+	'bRez1 = Environment.Value("awn_GlobalObjects")("datareader").VarSetValue (sVarName, sVal)
+	If bRez1 Then
+		'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_LoadFromExcel","Значение из Excel'" & sVal & "' занесено в runtime переменную '" & sVarName & "'"
+		Excel_LoadFromExcel = true
+	else
+		'Environment.Value("awn_GlobalObjects")("reporter").Info "Excel_LoadFromExcel","Ошибка при сохраннии значения из Excel '" & sVal & "' в runtime переменную '" & sVarName & "'"
+		Excel_LoadFromExcel = false
+	End If
+End Function
+
+''Функция получает значение из ячейки, расположенной на пересечении указанных строки и столбца.
+'
+'@date 2014-11-11
+'@author BaikovaMS
+'@return false/true 
+'sRowValue - наименование заголовка строки
+'sColValue - заголовок столбца
+'sresult - значение ячейки
+Function Excel_getCellValue(sRowValue, sColValue)
+	Dim objExcel, Sheet
+	Set objExcel = Excel_GetExcelObj()
+	Set Sheet = objExcel.ActiveSheet
+	Set objExcel = Nothing
+	Dim searchRowFlag, searchColFlag
+	searchRowFlag = false
+	searchColFlag = false
+	Dim xRow, xCol
+	xRow = Sheet.UsedRange.Rows.Count
+	xCol = Sheet.UsedRange.Columns.Count
+	Dim i, j, searchRow, searchCol
+	For i = 1 To  xRow
+		For j = 1 To xCol
+			If Sheet.Cells(i, j).HasFormula = false Then
+				If RegExpCompare(sRowValue,trim(replace(Sheet.Cells(i, j).Value,vbLf, " "))) Then
+					searchRow = i
+					searchRowFlag = true
+					If sColValue = "" Then
+						searchCol = j + 1
+						searchColFlag = true
+						Exit for
+					End If
+				End If
+				If RegExpCompare(sColValue,trim(replace(Sheet.Cells(i, j).Value,vbLf, " "))) Then
+					searchCol = j
+					searchColFlag = true
+					If sRowValue = "" Then
+						searchRow = i + 1
+						searchRowFlag = true
+						Exit for
+					End If
+				End If
+				If searchRowFlag and searchColFlag Then
+					Exit For
+				End If
+			End if
+		Next
+		If searchRowFlag and searchColFlag Then
+			Exit For
+		End If
+	Next
+	If not (searchRowFlag and searchColFlag) Then
+		 Excel_getCellValue = null
+		 Exit Function
+	End If
+	Excel_getCellValue = Sheet.Cells(searchRow, searchCol).Value
+	Set Sheet = Nothing
+End Function
+
+''Функция получает значение из ячейки, либо номер строки, расположенной на пересечении указанных строки и столбца.
+'
+'@date 2016-11-16
+'@author GoryaystovAG
+'@return false/true 
+'sRowValue - наименование заголовка строки
+'sColValue - заголовок столбца
+'sType - тип операции
+'sValue - переменная, в которую записывается полученное значение
+Function Excel_getCellValueOrNumber(oDictGlobals, oStepNode, sRowValue, sColValue, sType, sValue)
+	Dim objExcel, Sheet, xRow, xCol, searchRowFlag, searchColFlag, searchCol2Flag, ArrCol, j, searchCol, searchCol2, i, searchRow
+	'if Excel_IsExcelOpened() then
+		Set objExcel = Excel_GetExcelObj()
+'	else
+'		Set objExcel = nothing
+'	End if
+	if objExcel is nothing then
+		odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber", "нет открытого Excel файла. "
+		Excel_getCellValueOrNumber = false
+		Exit Function
+	End if
+	
+	if sColValue = "" Then
+		odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber", "не передано значение столбца"
+		Excel_getCellValueOrNumber = false
+		Exit Function
+	End if
+
+	Set Sheet = objExcel.ActiveSheet
+	searchRowFlag = false
+	searchColFlag = false
+	searchCol2Flag = false
+	xRow = Sheet.UsedRange.Rows.Count
+	xCol = Sheet.UsedRange.Columns.Count
+	' Получаем значения столбцов в массив, кторые указаны через ;
+	ArrCol = split (sColValue, ";")
+		if (UBound (ArrCol) = 0 and sType <> "number") Then
+	'		odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", "если передано одно значение столбца, то тип '" & sType & "' дожен быть в значении 'number'."
+			Excel_getCellValueOrNumber = false
+			Exit Function 
+		Elseif UBound (ArrCol) > 2  Then
+			odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", "количество передаваемых значений столбцов не должно быть больше двух."
+			Excel_getCellValueOrNumber = false
+			Exit Function 
+		'Elseif UBound (ArrCol) = 1 and sType <> "value"   Then
+		'	odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", "если передано два значения столбцов, то тип '" & sType & "' дожен быть в значении 'value'."
+		'	Excel_getCellValueOrNumber = false
+		'	Exit Function 
+		End if		
+	' Находим столбцы с нужным значением
+	For j = 1 To xCol
+		if Sheet.Cells(1, j).HasFormula = false Then
+			if not searchColFlag Then
+				if RegExpCompare(ArrCol(0),trim(replace(Sheet.Cells(1, j).Value,vbLf, " "))) Then
+					searchCol = j
+					searchColFlag = true
+					if UBound (ArrCol) = 0 Then
+						Exit for
+					End if
+				End if	
+			End if			
+			if UBound (ArrCol) = 1 Then
+				if not searchCol2Flag Then
+				    if RegExpCompare(ArrCol(1),trim(replace(Sheet.Cells(1, j).Value,vbLf, " "))) Then
+						searchCol2 = j
+						searchCol2Flag = true
+						if searchColFlag Then
+					  	 Exit for	
+						End if	
+					End if	
+				End if
+			End if			
+		End if
+	Next
+	if not searchColFlag Then
+		odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber", "столбца с именем '" & ArrCol(0) & "' нет в открытом Excel."
+        Excel_getCellValueOrNumber = false
+        Exit Function
+	End If
+	' Получаем номер строки с нужным значением из нужного столбца
+	For i = 2 To xRow
+		if Sheet.Cells(i, searchCol).HasFormula = false Then
+			if RegExpCompare(sRowValue,trim(replace(Sheet.Cells(i, searchCol).Value,vbLf, " "))) Then
+				searchRow = i
+				searchRowFlag = true
+				Exit for
+			End If					
+		End if
+	Next
+	if not searchRowFlag Then
+		odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber", "строки с искомым значением '" & sRowValue & "' нет в открытом Excel."
+        Excel_getCellValueOrNumber = false
+		Set Sheet = Nothing
+        Exit Function
+	End if
+	
+'----------------------------------------------------------------------------------------------------------------	
+	if sType = "number" Then		
+		if UBound (ArrCol) = 0 Then
+			odictGlobals.item("datareader").VarSetValue sValue, searchRow
+			odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", " номер строки записан в переменную '" & sValue & "' и равен: " & searchRow
+			Excel_getCellValueOrNumber = true
+			Set Sheet = Nothing
+		else
+			sCellAddress = searchRow & ";" & searchCol2
+			odictGlobals.item("datareader").VarSetValue sValue, sCellAddress
+			odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", " адрес ячейки записан в переменную '" & sValue & "' и равен: " & sCellAddress
+			Excel_getCellValueOrNumber = true		
+			Set Sheet = Nothing	
+		End If
+		Exit Function
+'----------------------------------------------------------------------------------------------------------------	
+	elseif sType = "value" Then
+		if searchCol2Flag Then		
+			odictGlobals.item("datareader").VarSetValue sValue, Sheet.Cells(searchRow, searchCol2).Value
+			odictGlobals.item("reporter").Info "Excel_getCellValueOrNumber", " данные по столбцу '" & ArrCol(1) & "' с номером строки: '" & searchRow & "' занесены в переменную '" & sValue & "' и равны - '" & Sheet.Cells(searchRow, searchCol2).Value & "'" 
+			Excel_getCellValueOrNumber = true
+			Set Sheet = Nothing
+			Exit Function
+		Else
+			odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber", "столбца с именем '" & ArrCol(1) & "' нет в открытом Excel."
+        	Excel_getCellValueOrNumber = false
+			Set Sheet = Nothing
+        	Exit Function		
+		End if
+	Else
+		odictGlobals.item("reporter").Fail "Excel_getCellValueOrNumber","Тип '" & sType & "' задан не верно"
+		Excel_getCellValueOrNumber = false
+		Set Sheet = Nothing
+		Exit Function 		
+	End If
+	Set Sheet = Nothing
+End Function
+
+'Старый интерфес для обращения к функции CheckCellsValues
+'@date 2016-08-26
+'@author Chupakhin
+'@return false/true 
+'sListTableCell - наименование столбцов таблицы (Ищем первое значение из списка, затем смещаемся вправо и сравниваем значения в ячейках с заданными значениями)
+'sType - col - проверяем заголовки столбцов, row - заголовки строк
+'метки head|content - head используется для поиска заголовков полей таблиц(-ы), content - используется для поиска значений в строках и полях таблиц(-ы)
+Function CheckTableCellInExcel(oDictGlobals, oStepNode, sListTableCell, sType)
+	CheckTableCellInExcel = CheckCellsValues(oDictGlobals, oStepNode, 1, 1, sListTableCell, sType & "|head")
+End Function
+
+'Проверка наличия таблицы с заданными заголовками столбцов или строк в открытом документе Excel
+'@date 2014-11-06
+'@author BaikovaMS
+'@return false/true 
+'sCellsTables - наименование столбцов таблицы (Ищем первое значение из списка, затем смещаемся вправо и сравниваем значения в ячейках с заданными значениями)
+'sType - col - проверяем заголовки столбцов, row - заголовки строк
+'метки head|content - head используется для поиска заголовков полей таблиц(-ы), content - используется для поиска значений в строках и полях таблиц(-ы)
+Function CheckCellsValues(oDictGlobals, oStepNode, sStartRow, sStartCol, sListTableCell, sType)
+	Dim aType
+	If InStr(sType, "|") = 0 Then
+		aType = Array(sType, "content")
+	Else
+		aType = Split(sType, "|")
+	End If
+	sType = aType(0)		
+	
+	Dim objExcel, Sheet
+	Set objExcel = Excel_GetExcelObj()
+	Set Sheet = objExcel.ActiveSheet
+	Set objExcel = Nothing
+	Dim iRowsCount, iColumnsCount, CellArray
+	iRowsCount = Sheet.UsedRange.Rows.Count
+	iColumnsCount = Sheet.UsedRange.Columns.Count
+	CellArray = Split(sListTableCell, "|")
+
+	'Ищем первый элемент из списка
+	Dim i, j, k, xCountCellTable, xCurrValue, xFirstCellCol, currentRow, currentCol
+	For i = sStartRow To iRowsCount
+		xCountCellTable = 0
+		For j = sStartCol To iColumnsCount
+			xCurrValue = Sheet.Cells(i, j).Value
+			xCurrValue = Replace(xCurrValue, vbLf, " ")'заменяем перенос строки на пробел
+			xCurrValue = Trim(xCurrValue)
+
+			If RegExpCompare(Trim(CellArray(0)), xCurrValue) Then
+				xCountCellTable = True
+				xFirstCellCol = j
+				odictGlobals.Item("reporter").Info "CheckTableCellInExcel", "Найден 1-ый заголовок таблицы = " & CellArray(0)
+				xCountCellTable = 1
+				'Ищем оставшиеся значения из списка, смещаемся вправо
+				For k = 1 To Ubound(CellArray)
+					If sType = "col" Then
+						While CheckMergeCell(i, j + k)
+							j = j + 1
+						Wend
+						currentRow = i
+						currentCol = j + k
+					ElseIf sType = "row" Then
+						While CheckMergeCell(i + k, j)
+							i = i + 1
+						Wend
+						currentRow = i + k
+						currentCol = j
+					Else
+						odictGlobals.Item("reporter").Fail "CheckTableCellInExcel", "Неверно задан тип"
+					End if
+
+					If RegExpCompare(CellArray(k), Trim(Replace(Sheet.Cells(currentRow, currentCol).Value, vbLf, " "))) Then
+						odictGlobals.item("reporter").Info "CheckTableCellInExcel", "Найден " & k + 1 & " - ый заголовок таблицы = " & CellArray(k)
+						xCountCellTable = xCountCellTable + 1
+					Else
+						odictGlobals.item("reporter").Info "CheckTableCellInExcel", "Не найден " & k + 1 & " - ый заголовок таблицы = " & CellArray(k)
+						If aType(1) = "content" Then
+							Exit for
+						End If
+					End If
+				Next
+			Exit for
+			End if
+		Next
+		If xCountCellTable > 0 Then
+			If aType(1) = "head" Then
+				Exit For
+			End If
+		If xCountCellTable = UBound(CellArray)+1 Then
+			Exit for
+		End If
+	End If	
+	Next
+	Set Sheet = Nothing
+	If xCountCellTable =  Ubound(CellArray)+1 Then
+		odictGlobals.item("reporter").Pass "CheckTableCellInExcel", "Найдена таблица с заголовками: "& sListTableCell
+		CheckCellsValues = true
+	Else
+		odictGlobals.item("reporter").Fail "CheckTableCellInExcel", "Не найдена таблица с заголовками: "& sListTableCell	
+		CheckCellsValues = false		
+	End If
+End Function
+
+
+'Функция активирует окно Excel
+'@date 2014-11-12
+'@author BaikovaMS
+Function ActivateExcelWindow()
+	If Window("nativeclass:=XLMAIN").Exist(5) Then
+		Window("nativeclass:=XLMAIN").Activate
+	End If
+End Function
+
+'Функция проверяет объединение заданной ячейки с другими
+'@date 2014-11-12
+'@author BaikovaMS
+' iRow,iCol - адрес ячейки
+' return true/false
+Function checkMergeCell(iRow, iCol)
+	Dim objExcel, Sheet 
+	Set objExcel = Excel_GetExcelObj()
+	Set Sheet = objExcel.ActiveSheet
+	checkMergeCell = Sheet.Cells(iRow, iCol).MergeCells And (Sheet.Cells(iRow, iCol).Value = "")
+	Set Sheet = Nothing
+	Set objExcel = Nothing
+End Function
+
+'Функция проверяет соответствие сформированного отчета шаблону
+'@date 2014-11-13
+'@author BaikovaMS
+'@return false/true 
+'iFilePath - путь к шаблону на основе которого формируется отчет
+'iWorkSheet -номер проверяемого листа документа
+Function compareOpenExcelDocumentWithTemplate(oDictGlobals, oStepNode,iFilePath,iWorkSheet)
+	Dim objExcel, SheetDoc, xLocation
+	Set objExcel = Excel_GetExcelObj()
+	Set SheetDoc = objExcel.Workbooks(1).Worksheets(int(iWorkSheet))
+	Set objExcel = Nothing
+	xLocation = 0
+	Dim fso
+	Set fso = CreateObject("Scripting.FileSystemObject")
+	If not fso.FileExists(iFilePath) Then
+		odictGlobals.item("reporter").fail "Проверка наличия файла", "Файл не найден по пути " & iFilePath
+		Set SheetDoc = Nothing
+		Set fso = Nothing
+		Exit Function
+	End If
+	Set fso = Nothing
+	Dim objExcelTemplate, objWorkBook, SheetTemplate
+	Set objExcelTemplate = CreateObject("Excel.Application")
+	objExcelTemplate.Visible = false
+	Set objWorkBook = objExcelTemplate.Workbooks.Open(iFilePath)
+	Set SheetTemplate = objExcelTemplate.Workbooks(1).Worksheets(int(iWorkSheet))
+	Set objExcelTemplate = Nothing
+	Dim xRow, xCol
+	xRow = SheetTemplate.UsedRange.Rows.Count
+	xCol = SheetTemplate.UsedRange.Columns.Count
+	Dim i, j, cellValueTemplate, cellValueDoc
+	For i = 1 To xRow
+		For j = 1 To xCol
+			'Проверяем, что в ячейке нет формулы
+			If SheetTemplate.Cells(i, j).HasFormula = false Then
+				cellValueTemplate = SheetTemplate.Cells(i, j).Value
+				If cellValueTemplate <> "" and cellValueTemplate <> "0"  and cellValueTemplate <> "0:00:00" Then
+					cellValueDoc = SheetDoc.Cells(i, j).Value
+					If cellValueTemplate <> cellValueDoc Then
+						odictGlobals.item("reporter").fail "compareOpenExcelDocumentWithTemplate", "Сформированный отчет не совпадает с шаблоном. В ячейки с адресом {"&i&","&j&"} ожидалось значение "&cellValueTemplate
+						compareOpenExcelDocumentWithTemplate = false
+						Set SheetTemplate = Nothing
+						Set SheetDoc = Nothing
+						Exit Function
+					End If
+				End If		
+			End if	
+		Next
+	Next
+	Set SheetDoc = Nothing
+	Set SheetTemplate = Nothing
+	odictGlobals.item("reporter").pass "compareOpenExcelDocumentWithTemplate", "Сформированный отчет совпадает с шаблоном"
+	compareOpenExcelDocumentWithTemplate = true
+End Function
+
+
+'Функция поиска таблицы с объединенгыми ячейками 
+'@date 2014-11-17
+'@author BaikovaMS
+'@return false/true 
+'iFilePath - путь к документу с таблицей наличия которой необходимо проверить
+'iWorkSheet -номер проверяемого листа документа
+Function CheckMergeTableCellInExcel(oDictGlobals, oStepNode, iFilePath,iWorkSheet)
+	Dim objExcel, SheetDoc, xSearchCell
+	Set objExcel = Excel_GetExcelObj()
+	Set SheetDoc = objExcel.Workbooks(1).Worksheets(int(iWorkSheet))
+	Set objExcel = Nothing
+	xSearchCell = false
+	Dim fso
+	Set fso = CreateObject("Scripting.FileSystemObject")
+	If not fso.FileExists(iFilePath) Then
+		odictGlobals.item("reporter").fail "Проверка наличия файла", "Файл не найден по пути " & iFilePath
+		Set fso = Nothing
+		Exit Function
+	End If
+	Set fso = Nothing
+	Dim objExcelTemplate, objWorkBook, SheetTemplate
+	Set objExcelTemplate = CreateObject("Excel.Application")
+	objExcelTemplate.Visible = false
+	Set objWorkBook = objExcelTemplate.Workbooks.Open(iFilePath)
+	Set SheetTemplate = objExcelTemplate.Workbooks(1).Worksheets(1)
+	Dim xRow, xCol
+	xRow = SheetDoc.UsedRange.Rows.Count
+	xCol = SheetDoc.UsedRange.Columns.Count
+	'=======================
+	Dim xRowTemplate, xColTemplate
+	xRowTemplate = SheetTemplate.UsedRange.Rows.Count
+	xColTemplate = SheetTemplate.UsedRange.Columns.Count
+	'ActivateExcelWindow()
+	'Получить значение первой ячейки в документе шаблоне
+	Dim firstCellValueTemplate
+	firstCellValueTemplate = trim(replace(SheetTemplate.Cells(1,1).Value, vbLf, " "))
+	'Ищем первый элемент из списка
+	Dim i, j, xCurrValue, iTemplate, jTemplate, xCurrValueTemplate
+	For i = 1 To  xRow
+		For j = 1 To xCol
+			If SheetDoc.Cells(i, j).HasFormula = false Then
+				xCurrValue = SheetDoc.Cells(i, j).Value
+			'	print i & "    " & j
+				xCurrValue =  trim(replace(xCurrValue, vbLf, " "))'заменяем перенос строки на пробел
+				If xCurrValue = firstCellValueTemplate Then
+					odictGlobals.item("reporter").Info "CheckTableCellInExcel", "Найден 1 - ый заголовок таблицы = "& firstCellValueTemplate
+					'Ищем оставшиеся значения из шаблона
+					For iTemplate = 0 To xRowTemplate - 1
+						For jTemplate = 0 To xColTemplate - 1
+							xCurrValueTemplate = SheetTemplate.Cells(iTemplate + 1, jTemplate + 1).Value
+							xCurrValueTemplate =  trim(replace(xCurrValueTemplate, vbLf, " "))'заменяем перенос строки на пробел
+							If xCurrValueTemplate = trim(replace(SheetDoc.Cells(i + iTemplate, j + jTemplate).Value,vbLf, " ")) Then
+								if xCurrValueTemplate <> "" then
+									odictGlobals.item("reporter").pass "CheckMergeTableCellInExcel", "Найден заголовок таблицы = "& xCurrValueTemplate
+								End if
+								CheckMergeTableCellInExcel = true
+							Else 
+									odictGlobals.item("reporter").fail "CheckMergeTableCellInExcel", "Не Найден заголовок таблицы = "& xCurrValueTemplate & "с адресом = " &(iTemplate + 1)&";"&(jTemplate + 1)
+									CheckMergeTableCellInExcel = false
+									objExcelTemplate.Quit
+									objExcel.Quit
+									Set SheetTemplate = Nothing
+									Set objExcelTemplate = Nothing
+									Set SheetDoc = Nothing
+									Exit Function
+							End If
+						Next
+					Next
+					If CheckMergeTableCellInExcel Then
+						odictGlobals.item("reporter").pass "CheckMergeTableCellInExcel", "Таблица найдена в документе "
+						CheckMergeTableCellInExcel = true
+						objExcelTemplate.Quit
+						Set objExcelTemplate = Nothing
+						Set SheetDoc = Nothing
+						Set SheetTemplate = Nothing
+						Exit Function
+					End If
+				End if
+			End If
+		Next
+	Next
+	Set SheetTemplate = Nothing
+	Set SheetDoc = Nothing
+	Set objExcelTemplate = Nothing
+End Function
+
+
+'Функция открывает заданный документ Excel
+'@author BaikovaMS
+'@return false/true 
+'iFilePath - путь к документу
+Function openExcelDoc(oDictGlobals, oStepNode, iFilePath)
+    SystemUtil.CloseProcessByName("EXCEL.exe")
+	Dim fso
+	Set fso = CreateObject("Scripting.FileSystemObject")
+'	If not fso.FileExists(iFilePath) Then
+'		odictGlobals.item("reporter").fail "Проверка наличия файла", "Файл не найден по пути " & iFilePath
+'		Set fso = Nothing
+'		Exit Function
+'	End If
+	Set fso = Nothing
+	Dim objExcel, objWorkBook
+	Set objExcel = CreateObject("Excel.Application")
+	objExcel.Visible = true
+	Set objWorkBook = objExcel.Workbooks.Open(iFilePath)
+	Set objExcel = Nothing
+	Set objWorkBook = Nothing
+	openExcelDoc = true
+End Function
+
+
+'поиск выполняется не перебором всехз ячеек, а Excel функцией find
+'@date 2014-11-19
+'@author Pirozhenko
+'@sSearchedStr искомая в Excel строка 
+'@return true если ячейка найдена , false если нет
+'/
+Function Excel_IsStringInDefaultSheet( oDictGlobals, oStepNode, sSearchedStr)
+	Excel_IsStringInDefaultSheet = false
+	Dim objExcel
+	Set objExcel = Excel_GetExcelObj()
+	
+	Dim  oSheet,  cell
+	Set oSheet = objExcel.ActiveSheet
+	Set objExcel = Nothing
+	set cell = oSheet.UsedRange.Find( sSearchedStr )
+	Set oSheet = Nothing
+	
+	If cell  is nothing  Then
+		Excel_IsStringInDefaultSheet = false
+	else
+	 Excel_IsStringInDefaultSheet = true
+	 Set cell = Nothing
+	End If
+End Function
+
+'Функция сохраняет заданный документ Excel
+'@author BaikovaMS
+'@return false/true 
+'iFilePath - путь к документу
+Function Excel_SaveDocExcel(oDictGlobals, oStepNode, sSavePath)
+	Dim objExcel
+	Set objExcel = Excel_GetExcelObj()
+	objExcel.DisplayAlerts = false
+	objExcel.Workbooks(1).SaveAs sSavePath, ,,,,false
+	Set objExcel = Nothing
+	Excel_SaveDocExcel = true
+End Function
+
+
+'@date 2014-12-01
+'@author Pirozhenko
+'@iFilePath путь к заготовленному файлу Exel
+'@Stake, @Kper, @Pc -значения переменных функции ПЛТ
+'@return true если ячейка найдена , false если нет
+'/
+Function Anuitent( oDictGlobals, oStepNode, sVarName, iFilePath, Stake, Kper, Pc)
+	Anuitent = false
+	
+	Dim objExcel, objWorkBook, oSheet
+	Set objExcel = CreateObject("Excel.Application")
+	objExcel.Visible = true
+	Set objWorkBook = objExcel.Workbooks.Open(iFilePath)
+	Set oSheet = objExcel.Worksheets(1)
+	oSheet.Cells(2,3) = Stake
+	oSheet.Cells(2,4) = Kper
+	oSheet.Cells(2,5) = Replace(Replace(Pc, chr(160), ""), chr(32), "")
+	
+	Dim cellValue
+	cellValue = oSheet.Cells(3,1).Value
+	Environment.Value("awn_GlobalObjects")("reporter").Info "Anuitent"," найдено значение " & CStr(cellValue)
+	
+	Dim sVal
+	sVal = cellValue
+	sVal = round(sVal,2)
+	sVal = -sVal
+	
+	Dim bRez1
+	bRez1 = Environment.Value("awn_GlobalObjects")("datareader").VarSetValue (sVarName, sVal)
+	If bRez1 Then
+		Environment.Value("awn_GlobalObjects")("reporter").Info "Anuitent","Значение из Excel'" & sVal & "' занесено в runtime переменную '" & sVarName & "'"
+		Anuitent = true
+	else
+		Environment.Value("awn_GlobalObjects")("reporter").Info "Anuitent","Ошибка при сохраннии значения из Excel '" & sVal & "' в runtime переменную '" & sVarName & "'"
+		Anuitent = false
+	End If
+	objWorkBook.Save
+	objWorkBook.Close
+	objExcel.Quit
+	Set objExcel = Nothing
+	Set objWorkBook = Nothing
+	Set oSheet = Nothing
+End Function
+
+
+'Функция Получает сумму ячеек в Excel для оперделенного столбца в отчете mb7241 (ЕКП)
+'@author BaikovaMS
+'@return 
+'iFilePath - путь к документу
+'icolName - Наименование столбца
+'iWorkSheet - номер листа документа в Excel
+
+Function Excel_getSummForColReport_mb7241(oDictGlobals, oStepNode, sVarName,iColName, iWorkSheet )
+	Excel_getSummForColReport_mb7241 = true
+	Dim objExcel, SheetDoc, colSumm
+	Set objExcel = Excel_GetExcelObj()
+	Set SheetDoc = objExcel.Workbooks(1).Worksheets(int(iWorkSheet))
+	Set objExcel = Nothing
+	colSumm = 0
+	Dim xRow, xCol
+	xRow = SheetDoc.UsedRange.Rows.Count
+	xCol = SheetDoc.UsedRange.Columns.Count
+	Dim i, xCurrValue, searchCol, searchRow
+	For i = 1 To  xRow
+		For j = 1 To xCol
+			xCurrValue = SheetDoc.Cells(i, j).Value
+			xCurrValue =  trim(replace(xCurrValue, vbLf, " "))'заменяем перенос строки на пробел
+			If xCurrValue = iColName Then
+				odictGlobals.item("reporter").Info "Excel_getSummForColReport_mb7241", "Найдена ячейка со значением = " & iColName & "и адресом = (" & i&";"&j&")"
+				searchCol = j
+				searchRow = i
+				Exit for
+			End if
+		Next
+		If searchCol <> "" Then
+			Exit for
+		End If
+	Next
+	Dim temp
+	For i = searchRow To xRow
+		On error resume next
+		If  SheetDoc.Cells(i, searchCol).Interior.Color  = 13434828  Then
+			temp = Replace(SheetDoc.Cells(i, searchCol).Value, " ", "")
+			colSumm =  cDbl(Replace(SheetDoc.Cells(i, searchCol).Value, ".", ",")) + colSumm
+		End If
+		On Error GoTo 0
+	Next
+	Set SheetDoc = Nothing
+	odictGlobals.item("reporter").Info "Excel_getSummForColReport_mb7241", "Сумма значений столбца  " & iColName & " = " & colSumm
+	odictGlobals.item("datareader").VarSetValue sVarName, colSumm	
+End Function
+
+' Функция для записи значения в ячейку с указанным адресом на активном листе открытой таблицы Excel
+'
+' @author sbt-ogoltcov-aa
+' @return true/false (статус исполнения)
+' sRowNum - Номер строки (начиная с 1)
+' sColNum - Номер столбца (начиная с 1)
+' sValue - Новое значение ячейки
+Function Excel_setCellValue(oDictGlobals, oStepNode, sRowNum, sColNum, sValue)
+	Excel_setCellValue = false
+	
+	Dim iColNum, iRowNum, objSheet, objCell, oReporter
+	
+'	Set oReporter = odictGlobals.item("reporter")
+	
+	iColNum = Int(sColNum)
+	iRowNum = Int(sRowNum)
+	wait(2)
+	Set objSheet = Excel_GetExcelObj().ActiveSheet	
+	If (objSheet Is Nothing) Then
+		Exit Function
+	End If
+	
+	Set objCell = objSheet.Cells(iRowNum, iColNum)
+'	oReporter.info "Excel_setCellValue", "Текущее значение ячейки: " & objCell.Value
+	objCell.Value = sValue
+'	oReporter.info "Excel_setCellValue", "Значение ячейки изменено на: " & objCell.Value
+	
+	
+	Set iColNum = Nothing
+	Set iRowNum = Nothing
+	Set objSheet = Nothing
+	Set objCell = Nothing
+
+	Excel_setCellValue = true
+End Function
+
+' Функция для записи значений переменных в Excel
+' В контексте описания данной функции под переменными понимаются НЕ переменные AWN
+' Вместо этого предполагается, что в таблице есть некоторый столбец, в котором начиная со второй строки содержатся имена переменных
+' И соответствующий ему столбец со значениями переменных
+'
+' @author sbt-ogoltcov-aa
+' @return true/false (статус исполнения)
+' sKeyColumnName - Заголовок столбца, содержащего имена переменных (значение элемента в первой строке столбца)
+' sKeyCellValues - Имена переменных
+' sValColumnName - Заголовок столбца, содержащего значения переменных (значение элемента в первой строке столбца)
+' sValCellValues - Значения переменных/имена переменных awn. Если задается имя переменной awn, строка должна начинаться с %
+' sFilePath - Полное имя файла, с которым предполагается его сохранить по окнчании процесса
+Function Excel_setCellValuesByColumnTitle(oDictGlobals, oStepNode, sKeyColumnName, sKeyCellValues, sValColumnName, sValCellValues, sFilePath)
+	Excel_setCellValuesByColumnTitle = false
+
+	Dim sTmpCellAdrVarName, sCellNumber, oDataReader, oReporter, arrKeyCellValues, arrValCellValues, arrCellAddress
+	
+	
+	sTmpCellAdrVarName = "tmpCellAddress"
+	
+	Set oDataReader = odictGlobals.item("datareader")
+	Set oReporter = odictGlobals.item("reporter")
+	
+	arrKeyCellValues = Split(sKeyCellValues, ";")
+	arrValCellValues = Split(sValCellValues, ";")
+	
+	If Not ( UBound(arrKeyCellValues) = UBound(arrValCellValues) ) Then
+		odictGlobals.item("reporter").fail "Excel_setCellValuesByColumnTitle", "Количество имен и значений переменных не совпадает"
+		Exit Function
+	End If
+	
+	If Not oDataReader.CheckVarExist(sTmpCellAdrVarName) Then
+		oDataReader.VarCreateValue sTmpCellAdrVarName, ""
+	End If
+	
+	For i = 0 To UBound(arrKeyCellValues) Step 1
+		Call Excel_getCellValueOrNumber(oDictGlobals, oStepNode, arrKeyCellValues(i), sKeyColumnName & ";" & sValColumnName , "number", sTmpCellAdrVarName)
+		sCellNumber = oDataReader.VarGetValue(sTmpCellAdrVarName)
+		' TODO: Если адрес ячейки пустой, значит, данная переменная отсутствует в таблице. Необходимо ее создать. Пока что нет необхоидмости
+		If sCellNumber = "" Then
+			oReporter.fail "Excel_setCellValuesByColumnTitle", "Переменная " & arrKeyCellValues(i) & " отсутствует в файле"
+			Exit Function
+		End If
+		oReporter.info "Excel_setCellValuesByColumnTitle", "Адрес переменной " & arrKeyCellValues(i) & ": " & sCellNumber
+		oDataReader.VarSetValue sTmpCellAdrVarName, ""
+		arrCellAddress = Split(sCellNumber, ";")
+		
+		sCellValue = arrValCellValues(i)
+		If Left(sCellValue, 1) = "%" Then
+			sCellValue = Right(sCellValue, Len(sCellValue) - 1)
+			If oDataReader.CheckVarExist(sCellValue) Then
+				sCellValue = oDataReader.VarGetValue(sCellValue)
+				oReporter.info "Excel_setCellValuesByColumnTitle", "Переменная " & sCellValue & " найдена в словаре!"
+			Else
+				sBuf = GetXMLValueByXPath(RT_GetXmlVarsFilePath(), "run/Variables/Variable[Name='" & sCellValue & "']/Value", oDictGlobals)
+				If Not sBuf = "GetXMLValueByXPath: ErrorString" Then
+					sCellValue = sBuf
+					oReporter.info "Excel_setCellValuesByColumnTitle", "Переменная " & sCellValue & " найдена в файле переменных прогона!"
+				End If
+			End If
+		ElseIf Left(sCellValue, 2) = "\%" Then
+			sCellValue = Right(sCellValue, Len(sCellValue) - 1)
+		End If
+		
+		Call Excel_setCellValue(oDictGlobals, oStepNode, arrCellAddress(0), arrCellAddress(1), sCellValue)
+	Next
+	
+	Call Excel_SaveDocExcel(oDictGlobals, oStepNode, sFilePath)
+	Call Excel_Quit()
+	
+	oReporter.pass "Excel_setCellValuesByColumnTitle", "Все переменные успешно записаны в Excel!"
+	
+	Set sTmpCellAdrVarName = Nothing
+	Set sCellNumber = Nothing
+	Set oDataReader = Nothing
+	Set oReporter = Nothing
+	Set arrKeyCellValues = Nothing
+	Set arrValCellValues = Nothing
+	Set arrCellAddress = Nothing
+
+	Excel_setCellValuesByColumnTitle = true
+End Function
+
+' Функция для чтения значений переменных Excel в переменные AWN
+' В контексте описания данной функции по умолчанию под переменными понимаются НЕ переменные AWN
+' Вместо этого предполагается, что в таблице есть некоторый столбец, в котором начиная со второй строки содержатся имена переменных
+' И соответствующий ему столбец со значениями переменных
+'
+' @author sbt-ogoltcov-aa
+' @return true/false (статус исполнения)
+' sKeyColumnName - Заголовок столбца, содержащего имена переменных (значение элемента в первой строке столбца)
+' sKeyCellValues - Имена переменных
+' sValColumnName - Заголовок столбца, содержащего значения переменных (значение элемента в первой строке столбца)
+' sAWNVarNames - Имена переменных AWN, в которые будет записаны значения (если значения не пустые)
+Function Excel_getCellValuesByColumnTitle(oDictGlobals, oStepNode, sKeyColumnName, sKeyCellValues, sValColumnName, sAWNVarNames)
+	Excel_getCellValuesByColumnTitle = false
+
+	Dim sTmpCellAdrVarName, sCellValue, oDataReader, oReporter, arrKeyCellValues, arrAWNVarNames, arrCellAddress, sVarName
+	
+	sTmpCellAdrVarName = "tmpCellAddress"
+	
+	Set oDataReader = odictGlobals.item("datareader")	
+	Set oReporter = odictGlobals.item("reporter")
+	
+	arrKeyCellValues = Split(sKeyCellValues, ";")
+	arrAWNVarNames = Split(sAWNVarNames, ";")
+	
+	If Not ( UBound(arrKeyCellValues) = UBound(arrAWNVarNames) ) Then
+		oReporter.fail "Excel_getCellValuesByColumnTitle", "Количество имен переменных Excel и имен переменных AWN не совпадает"
+		Exit Function
+	End If
+	
+	If Not oDataReader.CheckVarExist(sTmpCellAdrVarName) Then
+		oDataReader.VarCreateValue sTmpCellAdrVarName, ""
+	End If
+	
+	For i = 0 To UBound(arrKeyCellValues) Step 1
+		Call Excel_getCellValueOrNumber(oDictGlobals, oStepNode, arrKeyCellValues(i), sKeyColumnName & ";" & sValColumnName , "value", sTmpCellAdrVarName)
+		sCellValue = oDataReader.VarGetValue(sTmpCellAdrVarName)
+		If Not sCellValue = "" Then
+			sVarName = arrAWNVarNames(i)
+			oReporter.info "Excel_getCellValuesByColumnTitle", "Записываем строку '" & sCellValue & "' в переменную AWN " & sVarName
+			If Not oDataReader.CheckVarExist(sVarName) Then
+				oReporter.info "Excel_getCellValuesByColumnTitle", "Переменная AWN с именем '" & sVarName & "' не существует, создаем ее"
+				oDataReader.VarCreateValue sVarName, sCellValue
+			Else				
+				oDataReader.VarSetValue sVarName, sCellValue
+			End If
+		Else
+			oReporter.info "Excel_getCellValuesByColumnTitle", "Значение переменной AWN '" & arrAWNVarNames(i) & "' не изменено, т.к. соответствующая переменная Excel пуста"
+		End If
+	Next
+	
+	Set sCellValue = Nothing
+	Set sTmpCellAdrVarName = Nothing
+	Set oDataReader = Nothing
+	Set oReporter = Nothing
+	Set arrKeyCellValues = Nothing
+	Set arrAWNVarNames = Nothing
+	Set arrCellAddress = Nothing
+
+	Excel_getCellValuesByColumnTitle = true
+	
+End Function
+
+'Получение случайной строки из excel-документа
+'@author  SilkinVA
+'@date 2015-03-18
+'@version 1.0
+'@param oStepNode - xml node типа КП_Шаг
+'@param oDictGlobals - dictionary
+'sPath - путь к файлу Excel
+'@param sVarName    - имя переменной, в которую нужно поместить строку 
+'@return - true/false
+'/
+Function Ibso_GetRandomStringFromExcel (oDictGlobals, oStepNode, iFilePath, sVarName)
+	Ibso_GetRandomStringFromExcel = false
+	Randomize
+	Dim fso
+	Set fso = CreateObject("Scripting.FileSystemObject")
+	If not fso.FileExists(iFilePath) Then
+		odictGlobals.item("reporter").fail "Проверка наличия файла", "Файл не найден по пути " & iFilePath
+		Set fso = Nothing
+		Exit Function
+	End If
+	
+	Dim objExcel, objWorkBook, Sheet
+	Set objExcel = CreateObject("Excel.Application")
+	objExcel.Visible = false
+	Set objWorkBook = objExcel.Workbooks.Open(iFilePath)
+	Set Sheet = objExcel.Workbooks(1).Worksheets(1)
+	Dim xRow, RandomValue, sVarNameValue
+	xRow = Sheet.UsedRange.Rows.Count
+	odictGlobals.item("reporter").Info "GetRandomStringFromExcel","Количество строк  в Excel файле "&iFilePath &" = " & xRow
+	RandomValue = Int((xRow * Rnd) + 1)   ' Generate random value between 1 and xRow.
+	odictGlobals.item("reporter").Info "GetRandomStringFromExcel","Cлучайное число  - " & RandomValue
+	sVarNameValue  = objExcel.Workbooks(1).Worksheets(1).Cells(RandomValue,1).Value
+	odictGlobals.item("reporter").Info "GetRandomStringFromExcel","Cлучайная строка   - " & sVarNameValue
+		odictGlobals.item("reporter").Info "GetVarValueFromExcel",sVarName &" = " & sVarNameValue
+		odictGlobals.item("datareader").VarSetValue sVarName, sVarNameValue 
+	objExcel.Workbooks(1).Close
+	objExcel.Quit
+	Set Sheet = Nothing
+	Set objWorkBook = Nothing
+	Set objExcel = Nothing
+	Set fso = Nothing
+	Ibso_GetRandomStringFromExcel  = true
+End Function
+
+' Ищет номер строки с заданным значением на активном sheet в открытом Excel 
+' если значение найдено - возвращает содержимое всех столбцов строки с найденным значением через ";"
+' если значение не найдено - возвращает пустую строку ""
+'
+'@date 2018-02-27
+'@author GoremyikinaOV
+'@param sValue - Значение, которое ищем
+'@param sFullRow - Строка с искомым значением, состоящая из всех столбцов с разделителем ";" или "" если значение не найдено
+'@return true если найден Excel файл и передано значение для поиска, false если нет
+'/
+
+Function Excel_GetRowByValue(oDictGlobals, oStepNode, sValue, sFullRow)
+	Const FUNCTION_NAME = "Excel_GetRowByValue"
+	Dim objExcel
+	If Excel_IsExcelOpened() Then
+		Set objExcel = Eval("GetObject(,""Excel.Application"")")
+	Else
+		Set objExcel = Nothing
+	End If
+	If objExcel Is Nothing Then
+		oDictGlobals.item("reporter").Fail FUNCTION_NAME, "нет открытого Excel файла"
+		Excel_GetRowByValue = False
+		Exit Function
+	End If
+	
+	If sValue = "" Then
+		oDictGlobals.item("reporter").Fail FUNCTION_NAME, "не передано значение для поиска"
+		Excel_GetRowByValue = False
+		Exit Function
+	End If
+	
+	Dim oSheet, oCell
+	Set oSheet = objExcel.ActiveSheet
+	Set oCell = oSheet.UsedRange.Find(sValue)
+	
+	Dim sRowValue
+	sRowValue = ""
+	If oCell Is Nothing Then
+		oDictGlobals.item("datareader").VarSetValue sFullRow, sRowValue
+		oDictGlobals.item("reporter").Info FUNCTION_NAME, " строка со значением'" & sValue & "' не найдена в открытом Excel файле " 
+		Set oSheet = Nothing
+		Excel_GetRowByValue = True
+		Exit Function
+	Else
+		oDictGlobals.item("reporter").Info FUNCTION_NAME, " значение'" & sValue & "' найдено в строке " & oCell.row
+	End If
+	
+	' Формируем строку из значений всех столбцов с разделителем ";"
+	Dim iCol, j
+	iCol = oSheet.UsedRange.Columns.Count
+	For j = 1 To iCol
+		sRowValue = sRowValue & oSheet.Cells(oCell.row, j).Value & ";"
+	Next
+	
+	oDictGlobals.item("datareader").VarSetValue sFullRow, sRowValue
+	oDictGlobals.item("reporter").Info FUNCTION_NAME, " строка со значением'" & sRowValue & "' сохранена в переменную " & sFullRow
+	Set oSheet = Nothing
+	Set oCell = Nothing
+	Excel_GetRowByValue = True
+End Function
+
+''''''''''''''''''''''''''''
+Function RegExpCompare(sPatrn, sStrng)
+	RegExpCompare = False
+	Dim regEx, Matches
+	Set regEx = New regExp
+	' загружаем паттерн.
+	regEx.Pattern = sPatrn   
+	' устанавливаем не чуствительность к регистру
+	regEx.IgnoreCase = True   
+	regEx.Global = True
+	' запускаем сверку
+	Set Matches = regEx.Execute(sStrng)
+	Set regEx = Nothing
+	If Matches Is Nothing Then
+		Exit Function
+	Else
+		If Matches.Count <> 0 Then
+			RegExpCompare = True
+		End If
+	End If
+	Set Matches = Nothing
+End Function 
+
+
+'////////////////////////////////////////////////////////////////////   Н О В О Д Е Л   //////////////////////////////////////////////////////////////////////////////////////
+
+Function ImportExcel (linkWEB, book)
+	
+	DataTable.ImportSheet linkWEB,book,"Global"
+
+End Function
+
+'choice_environment - производит выбор среды на стартовом окне, обновляет IE
+'Обязательные услов-я перед вызовом ф-ии: Произвести  DataTable.ImportShee  "сслыка","лист источника","Global" '(в Global)
+
+Function choice_environment 
+Dim mySendKeys,ASBP,sys,obj_WebTable_select_environ,WebTable_select_environment, row
+Set mySendKeys = CreateObject("WScript.Shell")
+sys = DataTable.Value("sys", "Global")
+set ASBP = Browser("title:=АС Бизнес-планирование").Page("title:=АС Бизнес-планирование")
+
+set obj_WebTable_select_environ  = Description.Create()
+obj_WebTable_select_environ("html tag").value = "TABLE"
+'obj_WebTable_select_environ("html id").value = "main-shell-environment-selector-table"
+obj_WebTable_select_environ("cols").value = "4"
+'set WebTable_select_environment = ASBP.WebTable(obj_WebTable_select_environ)  
+''''
+
+ASBP.Link("Class Name:=Link", "html id:=main-shell-bpcShellEnvLink").Click 'вызов окна выбора сред
+Dim count1
+count1=0
+Do
+count1=count1 + 1
+		wait(1)
+	Loop while ( ASBP.SAPUIDialog("title:=Соединиться со средой").GetROProperty("visible") = false) and count1<5
+'.SAPUIDialog("title:=Соединиться со средой")
+ASBP.SAPUIDialog("title:=Соединиться со средой").SAPUIButton("html tag:=BUTTON","name:=Управление всеми средами").Click
+
+count1=0
+Do
+count1=count1 + 1
+		wait(1)
+	Loop while  ( ASBP.SAPUIDialog("title:=Соединиться со средой").SAPUIButton("html tag:=BUTTON","innertext:=Задать версию шаблона").Exist(1) = true) and count1<5
+	
+'	WebTable_select_environment.Click
+		row = ASBP.WebTable(obj_WebTable_select_environ).GetRowWithCellText(sys,1, 0) 'значение/столбец/строка
+		ASBP.WebTable(obj_WebTable_select_environ).Cell(row,1).Click 'строка/столбец
+		wait(1)
+	
+
+ASBP.SAPUIButton("Class Name:=SAPUIButton", "name:=Соединиться").Click
+	If (ASBP.SAPUIDialog("title:=Подтвердить изменение среды").Exist(2)) Then
+	ASBP.SAPUIButton("html tag:=BUTTON","innertext:=ОК").Click
+	End If
+	
+	mySendKeys.SendKeys("{F5}")'обновим IE
+	
+count1=0
+Do
+count1=count1 + 1
+		wait(1)
+	Loop while  (ASBP.Exist = true) and count1<5
+	
+
+If (ASBP.SAPUIButton("html tag:=BUTTON","name:=Закрыть страницу").Exist(1)) Then
+	
+	ASBP.SAPUIButton("html tag:=BUTTON","name:=Закрыть страницу").Click	
+End If
+
+End Function
+
+Function Authoriz_full 
+
+	'''''''''''''''''''''''''''''''''''''''''''''''''''''Без закрытия браузера''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+		
+	killIE  ' убийца всех процессов IE в открытой сессии
+
+Set qtApp = CreateObject("QuickTest.Application")
+qtApp.Options.Run.RunMode = "Normal" ' установим настройки из Tools-Options
+qtApp.Options.Run.RdpUserName = "testday"
+qtApp.Options.Run.RdpPasswordEncrypted = "12qweQWE!@#$%^"
+
+'DataTable.ImportSheet linkWEB,book,"Global"'"\\TKSI-SAP0022\Users\testday\DataTable_tests","test","Global"
+'DataTable.ImportSheet "C:\Z_RB_DataTable.xlsx", "test", "Global"
+Dim sys, user, pass, link
+sys = DataTable.Value("sys", "Global")
+user = DataTable.Value("user", "Global")
+pass = DataTable.Value("pass", "Global")
+link = DataTable.Value("linkDEV", "Global")
+
+'SystemUtil.Run "C:\Program Files\Internet Explorer\iexplore.exe","-private","","open"
+SystemUtil.Run "IExplore.exe",link,"","",10
+wait(1)
+
+if (Browser("title:=Проверка статуса входа в систему").Window("title:=Проверка статуса входа в систему").Exist(1)) then
+Browser("title:=Проверка статуса входа в систему").Window("title:=Проверка статуса входа в систему").Close
+end if
+
+If not (Browser("title:=Вход в систему").Page("title:=Вход в систему").Exist(1)) Then
+	wait(5)
+	SystemUtil.Run "IExplore.exe",link,"","",10
+	wait(1)
+End If 
+ 
+'Авторизация
+Authoriz user, pass ' ф-ию выполняет авторизацию
+
+'///////////////////////////////////////////////////////////Проверка на сброс значений в заполненных полях(только на виртуалке)///////////////////////////////////////////
+
+If (Browser("title:=Вход в систему").Page("title:=Вход в систему").SAPEdit("Class Name:=SAPEdit","html id:=sap-user","html tag:=INPUT","kind:=singleline","logical name:=Пользователь: \*","name:=sap-user","sap attached text:=Пользователь: \*","type:=text","visible:=True").Exist(1)) Then
+	If (Browser("title:=Вход в систему").Page("title:=Вход в систему").SAPEdit("Class Name:=SAPEdit","html id:=sap-user","html tag:=INPUT","kind:=singleline","logical name:=Пользователь: \*","name:=sap-user","sap attached text:=Пользователь: \*","type:=text","visible:=True").GetROProperty("value") = "") Then
+		Authoriz  user, pass
+	End If
+	
+End If
+
+
+ '/////////////////////////////////////////Если окно авторизации осталось - ошибка,либо пользователь заблочен///////////////////////////////////
+if (Browser("title:=Вход в систему").Page("title:=Вход в систему").Exist(1)) then
+Reporter.ReportEvent micFail, "Авторизация не прошла"
+end if
+
+ '/////////////////////////////////////////Случай после неудачной попытки входа, может появиться доп.кнопка "Дальше"///////////////////////////////////
+
+If (Browser("title:=Проверка статуса входа в систему").Page("title:=Проверка статуса входа в систему").WebTable("html tag:=TABLE", "innertext:=Число неудачных попыток ввода пароля: .").Exist(2)) Then
+	Browser("title:=Проверка статуса входа в систему").Page("title:=Проверка статуса входа в систему").SAPButton("html tag:=SPAN","innertext:=Дальше").Click
+wait(2)
+End If
+
+ '/////////////////////////////////////////Проверка на наличие меню, чтобы убедиться что прошла авторизация///////////////////////////////////
+ 
+Set WebMenuDescription = Description.Create()
+'WebMenuDescription("class").Value = "sapUiUx3NavBarList"
+'WebMenuDescription("first item").Value = "Мои операции.*"
+WebMenuDescription("html id").Value = "home-view-navigationbar-list"
+WebMenuDescription("html tag").Value = "UL"
+'Set Checkboxes = Browser("Itinerary").Page("Itinerary").ChildObjects(WebMenuDescription)
+if (Browser("title:=АС Бизнес-планирование").Page("title:=АС Бизнес-планирование").WebMenu(WebMenuDescription).Exist(3)) then
+Browser("title:=АС Бизнес-планирование").Page("title:=АС Бизнес-планирование").WebMenu(WebMenuDescription).Click
+else
+ Reporter.ReportEvent micFail, "Авторизация не прошла"
+ exitTest 
+end if
+
+
+End Function
+
+
+'Функция авторизации пользователя в системе АС БП. Данные для входа (логин, пароль) получаются из excel файла с параметризацией
+
+'path - полный путь до файла excel
+'book - название страницы excel c параметрами
+
+Function Autorization (path, book)
+
+' Получение значений логин, пароль, линк из файла excel, объявление переменных user, password, link
+DataTable.ImportSheet path, book, "Global"
+Dim login, password, link
+login = DataTable.Value("login", "Global")
+password = DataTable.Value("password", "Global")
+link = DataTable.Value("link", "Global")
+
+' Запуск IE 
+SystemUtil.Run "C:\Program Files\Internet Explorer\iexplore.exe", link, "", "", 10
+wait(1)
+
+Dim i
+i=0
+Do
+' Авторизация пользователя (Заполнение полей "Пользователь", "Пароль", клик по кнопке "Вход в систему")
+set IE = Browser("title:=\Вход в систему").Page("title:=Вход в систему")
+IE.SAPEdit("logical name:=Пользователь: \*").Set login
+IE.SAPEdit("logical name:=Пользователь: \*").Click
+wait(1)
+IE.SAPEdit("logical name:=Пароль: \*").Set password
+IE.SAPEdit("logical name:=Пароль: \*").Click
+wait(1)
+IE.SAPButton("Class Name:=SAPButton", "logical name:=Вход в систему", "class:=urNoUserSelect urBtnCnt").Click
+wait(1)
+Loop While IE.Exist=True or i =3
+set ASBP = Browser("title:=АС Бизнес-планирование").Page("title:=АС Бизнес-планирование")
+
+End Function
+
+
+Function ExcelSheets_compare_twoFile (iWorkSheet, patternPathFile, uploadPathFile,PathSaveCompare ,ExcelNumberRow)
+
+'Функция проверяет 2 листа на содержане
+'patternPathFile - путь к шаблону   
+'uploadPathFile - путь к проверяемому файлу  
+'secondFileComparedPath - путь к проверенному файлу с результатами различий(если есть - выделены другим цветом)
+'iWorkSheet - номер проверяемого листа документа
+	
+'ускорение uft
+Set qtApp = CreateObject("QuickTest.Application")
+qtApp.Options.Run.RunMode = "Normal"
+
+	Set Exc1 = uploadPathFile ' CreateObject("Excel.Application")
+	Set Exc2 = CreateObject("Excel.Application")
+	Set book1 = Exc1.ActiveWorkbook
+	'Exc1.Workbooks.Open(uploadPathFile)
+	Set book2 = Exc2.Workbooks.Open(patternPathFile)
+	'''''''''''''''''''''''
+	Set Exc3 = CreateObject ("Excel.Application")
+	Exc3.Visible = False
+	Exc3.DisplayAlerts = False
+	Set book3 = Exc3.Workbooks.Add
+	Set sheetnumberRow = book3.Worksheets.Add
+	sheetnumberRow.Name = "ErrCells"
+
+	''''''''''''''''''''''''''''
+	
+	'load sheets
+	Set sheet1 = book1.Worksheets(iWorkSheet)
+	Set SheetTemplate = book2.Worksheets(iWorkSheet)
+	
+	
+    'ищем последнюю ячейку на листе, в которой хранится хоть какое-то значение
+	    Dim xlValues, xlPart, xlPrevious
+	    xlValues = -4163
+	    xlPart = 2 
+	    xlPrevious = 2
+
+		Set rF = SheetTemplate.Cells.Find("*", , xlValues, xlPart, , xlPrevious)
+	    If Not rF Is Nothing Then
+	        last_r = rF.Row    'последняя заполненная строка
+	        last_c = 50 'rF.Column 'последний заполненный столбец
+	'        MsgBox rF.Address 'показываем сообщение с адресом последней ячейки
+	    Else
+	        'если ничего не нашлось - значит лист пустой
+	        'и можно назначить в качестве последних первую строку и столбец
+	        last_r = 1
+	        last_c = 1
+	    End If
+
+	' **********************************
+
+	Dim i, j,ii, cellValueTemplate, cellValueDoc
+	ii = 1
+	For i = 1 To last_r
+	
+		For j = 1 To last_c
+			'cellValueTemplate = SheetTemplate.Cells(i, j).Value
+		'	cellValueDoc = sheet1.Cells(i, j).Value
+				
+				If SheetTemplate.Cells(i, j).Value <> sheet1.Cells(i, j).Value Then                   
+			        sheet1.Cells(i, j).Interior.ColorIndex = 44 'Shade of Yellow 27, 44 , 36 also can be used 
+			sheetnumberRow.Cells(ii,1).Value = i & "," & j 'сохранение адреса ячеек в ExcelNumberRow
+		 '   sheetnumberRow.Cells(ii,1).Interior.ColorIndex = 44 
+		    ii = ii + 1
+				End If 
+		
+		Next
+	
+	Next
+
+If sheetnumberRow.Cells(ii,1).Value <> "" Then
+	   Reporter.ReportEvent micFail,"Кол-во некорректных ячеек: " & ii," Ячейки содержат некорректные значения"
+End If
+
+Exc1.DisplayAlerts = False
+Exc2.DisplayAlerts = False
+
+
+sheet1.SaveAs PathSaveCompare'uploadPathFile 
+sheetnumberRow.SaveAs ExcelNumberRow '"\\10.116.177.206\test\RB\ЭКВАЙРИНГ\SMART\reportCompare\SMART_compare_numberRow.xlsx"
+
+'close Excel
+'book1.Close
+book2.Close
+book3.Close
+'Exc1.Quit
+Exc2.Quit
+Exc3.Quit
+'Exc1.Application.Quit
+Exc2.Application.Quit
+Exc3.Application.Quit
+'Set Exc1 = Nothing
+Set Exc2 = Nothing
+Set Exc3 = Nothing
+Set book1 = Nothing
+Set book2 = Nothing	
+Set book3 = Nothing	
+Set qtApp = Nothing
+
+End Function
+
+Function ExcelSheets_compare_twoFile2 (countSheet, patternPathFile, uploadPathFile,PathSaveCompare ,ExcelNumberRow)
+
+'Функция проверяет 2 листа на содержане
+'patternPathFile - путь к шаблону   
+'uploadPathFile - путь к проверяемому файлу  
+'secondFileComparedPath - путь к проверенному файлу с результатами различий(если есть - выделены другим цветом)
+'iWorkSheet - номер проверяемого листа документа
+	
+'ускорение uft
+Set qtApp = CreateObject("QuickTest.Application")
+qtApp.Options.Run.RunMode = "Normal"
+
+	Set Exc1 = uploadPathFile ' CreateObject("Excel.Application")
+	Set Exc2 = CreateObject("Excel.Application")
+	Set book1 = Exc1.ActiveWorkbook
+	'Exc1.Workbooks.Open(uploadPathFile)
+	Set book2 = Exc2.Workbooks.Open(patternPathFile)
+	'''''''''''''''''''''''
+	Set Exc3 = CreateObject ("Excel.Application")
+	Exc3.Visible = False
+	Exc3.DisplayAlerts = False
+	Set book3 = Exc3.Workbooks.Add
+
+	''''''''''''''''''''''''''''
+	For n = 1 To countSheet Step 1
+			
+	'load sheets
+	Set sheet1 = book1.Worksheets(n)
+	Set SheetTemplate = book2.Worksheets(n)
+	
+	Set sheetnumberRow = book3.Worksheets.Add
+	sheetnumberRow.Name = sheet1.Name
+	sheetnumberRowName = sheet1.Name
+	
+	
+	book1.sheets(sheet1.Name).Select
+	book2.sheets(SheetTemplate.name).Select
+	book3.sheets(sheetnumberRowName).Select
+    'ищем последнюю ячейку на листе, в которой хранится хоть какое-то значение
+	    Dim xlValues, xlPart, xlPrevious
+	    xlValues = -4163
+	    xlPart = 2 
+	    xlPrevious = 2
+
+		Set rF = SheetTemplate.Cells.Find("*", , xlValues, xlPart, , xlPrevious)
+	    If Not rF Is Nothing Then
+	        last_r = rF.Row    'последняя заполненная строка
+	        last_c = 50 'rF.Column 'последний заполненный столбец
+	'        MsgBox rF.Address 'показываем сообщение с адресом последней ячейки
+	    Else
+	        'если ничего не нашлось - значит лист пустой
+	        'и можно назначить в качестве последних первую строку и столбец
+	        last_r = 1
+	        last_c = 1
+	    End If
+
+	' **********************************
+
+	Dim i, j,ii, cellValueTemplate, cellValueDoc
+	ii = 1
+	For i = 1 To last_r
+	
+		For j = 1 To last_c
+			'cellValueTemplate = SheetTemplate.Cells(i, j).Value
+		'	cellValueDoc = sheet1.Cells(i, j).Value
+				
+				If SheetTemplate.Cells(i, j).Value <> sheet1.Cells(i, j).Value Then                   
+			        sheet1.Cells(i, j).Interior.ColorIndex = 44 'Shade of Yellow 27, 44 , 36 also can be used 
+			sheetnumberRow.Cells(ii,1).Value = i & "," & j 'сохранение адреса ячеек в ExcelNumberRow
+		 '   sheetnumberRow.Cells(ii,1).Interior.ColorIndex = 44 
+		    ii = ii + 1
+				End If 
+		
+		Next
+	
+	Next
+
+If sheetnumberRow.Cells(ii,1).Value <> "" Then
+	   Reporter.ReportEvent micFail,"Кол-во некорректных ячеек: " & ii," Ячейки содержат некорректные значения"
+End If
+
+Next
+
+Exc1.DisplayAlerts = False
+Exc2.DisplayAlerts = False
+Exc3.DisplayAlerts = False
+
+'sheet1.SaveAs PathSaveCompare'uploadPathFile 
+'sheetnumberRow.SaveAs ExcelNumberRow '"\\10.116.177.206\test\RB\ЭКВАЙРИНГ\SMART\reportCompare\SMART_compare_numberRow.xlsx"
+book2.SaveAs PathSaveCompare'uploadPathFile 
+book3.SaveAs ExcelNumberRow '"\\10.116.177.206\test\RB\ЭКВАЙРИНГ\SMART\reportCompare\SMART_compare_numberRow.xlsx"
+
+'close Excel
+'book1.Close
+book2.Close
+book3.Close
+'Exc1.Quit
+Exc2.Quit
+Exc3.Quit
+'Exc1.Application.Quit
+Exc2.Application.Quit
+Exc3.Application.Quit
+'Set Exc1 = Nothing
+Set Exc2 = Nothing
+Set Exc3 = Nothing
+Set book1 = Nothing
+Set book2 = Nothing	
+Set book3 = Nothing	
+Set qtApp = Nothing
+
+End Function
+
+ Function ExcelSheets_compare_twoFile3 (countSheet, patternPathFile, PathSaveCompare ,ExcelNumberRow)
+
+'Функция проверяет 2 листа на содержане
+'patternPathFile - путь к шаблону   
+'uploadPathFile - путь к проверяемому файлу  
+'secondFileComparedPath - путь к проверенному файлу с результатами различий(если есть - выделены другим цветом)
+'iWorkSheet - номер проверяемого листа документа
+	
+'ускорение uft
+Set qtApp = CreateObject("QuickTest.Application")
+qtApp.Options.Run.RunMode = "Normal"
+
+	Set Exc1 =  CreateObject("Excel.Application")'uploadPathFile '
+	Set Exc2 = CreateObject("Excel.Application")
+	Set book1 = Exc1.Workbooks.Open(PathSaveCompare)	'Exc1.ActiveWorkbook
+	
+	Set book2 = Exc2.Workbooks.Open(patternPathFile)
+	'''''''''''''''''''''''
+	Set Exc3 = CreateObject ("Excel.Application")
+	Exc3.Visible = False
+	Exc3.DisplayAlerts = False
+	Set book3 = Exc3.Workbooks.Add
+
+	''''''''''''''''''''''''''''
+	For n = 1 To countSheet Step 1
+			
+	'load sheets
+	Set sheet1 = book1.Worksheets(n)
+	Set SheetTemplate = book2.Worksheets(n)
+	
+	book1.sheets(sheet1.Name).Select
+	book2.sheets(SheetTemplate.name).Select
+	
+	Set sheetnumberRow = book3.Worksheets.Add 
+	str = Excel_ActiveSheetLabel( book1, sheet1.Name )'"Sheet" & n'sheet1.Name
+	sheetnumberRow.Name = str'sheet1.Name
+	'sheetnumberRowName = sheet1.Name
+	book3.sheets(str).Select
+    'ищем последнюю ячейку на листе, в которой хранится хоть какое-то значение
+	    Dim xlValues, xlPart, xlPrevious
+	    xlValues = -4163
+	    xlPart = 2 
+	    xlPrevious = 2
+
+		Set rF = SheetTemplate.Cells.Find("*", , xlValues, xlPart, , xlPrevious)
+	    If Not rF Is Nothing Then
+	        last_r = rF.Row    'последняя заполненная строка
+	        last_c = 50 'rF.Column 'последний заполненный столбец
+	'        MsgBox rF.Address 'показываем сообщение с адресом последней ячейки
+	    Else
+	        'если ничего не нашлось - значит лист пустой
+	        'и можно назначить в качестве последних первую строку и столбец
+	        last_r = 1
+	        last_c = 1
+	    End If
+
+	' **********************************
+
+	Dim i, j,ii, cellValueTemplate, cellValueDoc
+	ii = 1
+	For i = 1 To last_r
+	
+		For j = 1 To last_c
+			'cellValueTemplate = SheetTemplate.Cells(i, j).Value
+		'	cellValueDoc = sheet1.Cells(i, j).Value
+				
+				If SheetTemplate.Cells(i, j).Value <> sheet1.Cells(i, j).Value Then                   
+			        sheet1.Cells(i, j).Interior.ColorIndex = 44 'Shade of Yellow 27, 44 , 36 also can be used 
+			sheetnumberRow.Cells(ii,1).Value = i & "," & j 'сохранение адреса ячеек в ExcelNumberRow
+		 '   sheetnumberRow.Cells(ii,1).Interior.ColorIndex = 44 
+		    ii = ii + 1
+				End If 
+		
+		Next
+	
+	Next
+
+If ii > 1 Then
+ii = ii - 1
+	   Reporter.ReportEvent micFail, sheetnumberRow.Name & " кол-во некорректных ячеек: " & ii," - Ячейки содержат некорректные значения"
+End If
+
+Exc1.DisplayAlerts = False
+Exc2.DisplayAlerts = False
+Exc3.DisplayAlerts = False
+
+sheet1.SaveAs PathSaveCompare'uploadPathFile 
+sheetnumberRow.SaveAs ExcelNumberRow '"\\10.116.177.206\test\RB\ЭКВАЙРИНГ\SMART\reportCompare\SMART_compare_numberRow.xlsx"
+
+Next
+
+
+'book2.SaveAs PathSaveCompare'uploadPathFile 
+'book3.SaveAs ExcelNumberRow '"\\10.116.177.206\test\RB\ЭКВАЙРИНГ\SMART\reportCompare\SMART_compare_numberRow.xlsx"
+'
+'close Excel
+book1.Close
+book2.Close
+book3.Close
+Exc1.Quit
+Exc2.Quit
+Exc3.Quit
+Exc1.Application.Quit
+Exc2.Application.Quit
+Exc3.Application.Quit
+Set Exc1 = Nothing
+Set Exc2 = Nothing
+Set Exc3 = Nothing
+Set book1 = Nothing
+Set book2 = Nothing	
+Set book3 = Nothing	
+Set qtApp = Nothing
+
+End Function
+
+
+
